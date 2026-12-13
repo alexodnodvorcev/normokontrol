@@ -5,6 +5,9 @@ import subprocess
 
 HEADERS = ('СОДЕРЖАНИЕ', 'ОГЛАВЛЕНИЕ')
 DOT_LINE = re.compile(r'^(?P<title>.*?)\s*(?:\.\s*){3,}\s*(?P<page>\d+)\s*$')
+# Запись без отточий: длинный заголовок занял всю строку, и LaTeX не оставил
+# места для точек, но номер страницы всё равно стоит в конце строки.
+PLAIN_LINE = re.compile(r'^(?P<title>\d+(?:\.\d+)*\s+\S.*?)\s+(?P<page>\d+)\s*$')
 DOT_LEADER = re.compile(r'\.\s*\.\s*\.')
 DIGITS = re.compile(r'^\d+$')
 ROMAN = re.compile(r'^[IVXLCDM]+$')
@@ -64,6 +67,12 @@ def parse_toc(pages, start):
             if match:
                 title = ' '.join(pending + [match.group('title')]).strip()
                 entries.append((title, int(match.group('page'))))
+                pending = []
+            elif not DOT_LEADER.search(line) and \
+                    (plain := PLAIN_LINE.match(line)) and \
+                    LETTERS.search(plain.group('title')):
+                entries.append((plain.group('title').strip(),
+                                int(plain.group('page'))))
                 pending = []
             elif DOT_LEADER.search(line):
                 pending.append(
