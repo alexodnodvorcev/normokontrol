@@ -19,7 +19,17 @@ import sys
 
 START_ANCHOR = re.compile(r"(?:на\s+тему|по\s+теме)\s*:?", re.IGNORECASE)
 STUDENT_ANCHOR = re.compile(r"студент", re.IGNORECASE)
-BOILERPLATE = ("университет", "факультет", "кафедра", "задание", "министерство")
+# Признаки того, что между «на тему» и «студент» попала шапка титульника,
+# а не тема. Отдельные слова вроде «университет» здесь запрещать нельзя:
+# тема может быть, например, «Университет Иннополис: ...». Поэтому ловим
+# именно характерные фразы шапки.
+HEADER_MARKERS = (
+    "министерство науки",
+    "федеральное государственное",
+    "московский государственный технический университет",
+    "национальный исследовательский университет",
+    "расчетно-пояснительная записка",
+)
 
 
 def first_page(pdf, layout):
@@ -42,6 +52,12 @@ def first_page(pdf, layout):
 def words(text):
     """Слова без пунктуации. Регистр и ё/е сохраняются: сравнение строгое."""
     return re.sub(r"[^0-9A-Za-zА-Яа-яЁё]+", " ", text).split()
+
+
+def looks_like_header(topic):
+    """Похож ли вырезанный кусок на шапку титульника, а не на тему."""
+    lowered = topic.lower().replace("ё", "е")
+    return any(marker in lowered for marker in HEADER_MARKERS)
 
 
 def extract_topic(text):
@@ -73,7 +89,7 @@ def extract_topic(text):
     topic_words = words(topic)
     if len(topic_words) < 2 or len("".join(topic_words)) < 10:
         return None
-    if any(bad in topic.lower() for bad in BOILERPLATE):
+    if looks_like_header(topic):
         return None
     return topic
 
