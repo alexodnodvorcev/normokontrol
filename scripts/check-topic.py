@@ -6,9 +6,9 @@
 Кавычки вокруг темы необязательны. Затем эта же тема ищется на титульном
 листе отчёта и на титульном слайде презентации.
 
-Тема на всех трёх документах должна совпадать дословно; переносы строк
-внутри темы допускаются только по границам слов, поэтому сравниваются
-непрерывные последовательности слов.
+Тема на всех трёх документах должна совпадать дословно, включая регистр
+букв и ё/е. Переносы строк внутри темы допускаются только по границам
+слов, поэтому сравниваются непрерывные последовательности слов.
 
 Usage: check-topic.py <assignment.pdf> <report.pdf> <slides.pdf>
 """
@@ -34,15 +34,14 @@ def first_page(pdf, layout):
         )
     except FileNotFoundError:
         sys.exit("Ошибка: не найден pdftotext")
-    if result.returncode != 0:
+    if result.returncode != 0 and not result.stdout.strip():
         return None
     return result.stdout
 
 
-def tokens(text):
-    """Нормализованные слова: регистр, ё и пунктуация не важны."""
-    text = text.lower().replace("ё", "е")
-    return re.sub(r"[^0-9a-zа-я]+", " ", text).split()
+def words(text):
+    """Слова без пунктуации. Регистр и ё/е сохраняются: сравнение строгое."""
+    return re.sub(r"[^0-9A-Za-zА-Яа-яЁё]+", " ", text).split()
 
 
 def extract_topic(text):
@@ -58,14 +57,21 @@ def extract_topic(text):
         return None
 
     topic = rest[:student.start()]
+    topic = re.sub(r"\s+", " ", topic).strip()
     # Срезаем кавычки, двоеточия, точки и прочие разделители по краям.
-    topic = re.sub(r"^[\W_]+|[\W_]+$", "", topic, flags=re.UNICODE)
+    # Проверяем именно ASCII/кириллицу: в некоторых PDF «» извлекаются как
+    # Ç/È, а \W считает их буквами и не убирает.
+    topic = re.sub(
+        r"^[^0-9A-Za-zА-Яа-яЁё]+|[^0-9A-Za-zА-Яа-яЁё]+$",
+        "",
+        topic,
+    )
     topic = re.sub(r"\s+", " ", topic).strip()
     if not topic:
         return None
 
-    words = tokens(topic)
-    if len(words) < 2 or len("".join(words)) < 10:
+    topic_words = words(topic)
+    if len(topic_words) < 2 or len("".join(topic_words)) < 10:
         return None
     if any(bad in topic.lower() for bad in BOILERPLATE):
         return None
@@ -96,7 +102,7 @@ def topic_on_title_page(pdf, topic_words):
         if text is None:
             continue
         readable = True
-        if contains_sequence(tokens(text), topic_words):
+        if contains_sequence(words(text), topic_words):
             return True
     return False if readable else None
 
@@ -113,7 +119,7 @@ def main():
             "Ожидается текст между «на тему»/«по теме» и словом «студент»."
         )
 
-    words = tokens(topic)
+    topic_words = words(topic)
     print(f"Тема из задания: {topic}")
 
     failed = False
@@ -121,7 +127,7 @@ def main():
         ("титульном листе отчёта", report),
         ("титульном слайде презентации", slides),
     ):
-        found = topic_on_title_page(pdf, words)
+        found = topic_on_title_page(pdf, topic_words)
         if found is None:
             print(f"Ошибка: не удалось прочитать {pdf}")
             failed = True
