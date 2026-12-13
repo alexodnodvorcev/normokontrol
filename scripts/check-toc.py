@@ -25,7 +25,7 @@ DOT_LEADER = re.compile(r'\.\s*\.\s*\.')
 DIGITS = re.compile(r'^\d+$')
 ROMAN = re.compile(r'^[IVXLCDM]+$')
 LETTERS = re.compile(r'[А-Яа-яЁёA-Za-z]')
-NON_ALNUM = re.compile(r'[^0-9a-zа-я]+')
+NON_ALNUM = re.compile(r'[^0-9A-Za-zА-Яа-я]+')
 
 
 def read_pages(pdf):
