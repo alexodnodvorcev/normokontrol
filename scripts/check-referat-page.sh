@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Проверка, что РЕФЕРАТ стоит строго на третьей странице отчёта и что
-# внизу этой страницы напечатан номер 3.
-#   титульный лист — 1, задание — 2, реферат — 3.
+# Проверка, что внизу страницы с заголовком «РЕФЕРАТ» напечатан номер 3.
+# Физическая позиция страницы в PDF не важна: из-за отдельного титула,
+# задания или пустых страниц реферат может оказаться 2-й или 4-й
+# pdf-страницей, но напечатанный внизу номер всё равно должен быть 3.
 # Заголовком считается отдельная строка «РЕФЕРАТ» заглавными буквами,
 # поэтому строка содержания с отточием и номером страницы не засчитывается.
 # Номер страницы внизу — последняя непустая строка страницы.
@@ -23,7 +24,7 @@ fi
 awk -v dir="$workdir" 'BEGIN{RS="\f"} {f=sprintf("%s/page-%04d.txt", dir, NR); printf "%s", $0 > f; close(f)}' "$workdir/report.txt"
 
 pattern='^[[:space:]]*РЕФЕРАТ[[:space:]]*$'
-expected_page=3
+expected_number=3
 heading_page=0
 heading_file=""
 page_number=0
@@ -41,22 +42,16 @@ if [ -z "$heading_file" ]; then
     exit 1
 fi
 
-if [ "$heading_page" -ne "$expected_page" ]; then
-    echo "РЕФЕРАТ находится на pdf-странице $heading_page, а должен быть строго на $expected_page-й"
-    echo "Ожидается: 1 — титульный лист, 2 — задание, 3 — реферат"
-    exit 1
-fi
-
 footer="$(awk 'NF {line=$0} END {print line}' "$heading_file" | tr -d '[:space:]')"
 if ! printf '%s' "$footer" | grep -qE '^[0-9]+$'; then
-    echo "Не удалось найти номер страницы внизу страницы с РЕФЕРАТОМ"
+    echo "Не удалось найти номер страницы внизу страницы с РЕФЕРАТОМ (pdf-страница $heading_page)"
     echo "Последняя строка страницы: «$footer»"
     exit 1
 fi
 
-if [ "$footer" -ne "$expected_page" ]; then
-    echo "Внизу страницы с РЕФЕРАТОМ номер $footer, а должен быть $expected_page"
+if [ "$footer" -ne "$expected_number" ]; then
+    echo "Внизу страницы с РЕФЕРАТОМ (pdf-страница $heading_page) номер $footer, а должен быть $expected_number"
     exit 1
 fi
 
-echo "РЕФЕРАТ строго на 3-й странице, номер внизу — 3"
+echo "РЕФЕРАТ на pdf-странице $heading_page, номер внизу — $expected_number"
